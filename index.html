@@ -128,7 +128,7 @@
 (()=>{
   'use strict';
   const $=id=>document.getElementById(id);
-  const state={lat:null,lon:null,accuracy:null,radius:50,mode:'map',interval:300,aircraft:[],selected:null,map:null,centerMarker:null,rangeCircle:null,markers:new Map(),watchId:null,timer:null,lastFetch:0,proxy:'',wakeLock:null,started:false,fetching:false};
+  const state={lat:null,lon:null,accuracy:null,tileFallback:false,radius:50,mode:'map',interval:300,aircraft:[],selected:null,map:null,centerMarker:null,rangeCircle:null,markers:new Map(),watchId:null,timer:null,lastFetch:0,proxy:'',wakeLock:null,started:false,fetching:false};
   const M_TO_FT=3.28084, MS_TO_KT=1.943844, MS_TO_FPM=196.8504;
   const saved=(()=>{try{return JSON.parse(localStorage.getItem('airspace-settings')||'{}')}catch{return {}}})();
   const DEFAULT_PROXY='https://airspace-api.joaovictorprangel.workers.dev';
@@ -148,7 +148,17 @@
   function initMap(){
     if(!window.L){$('coordReadout').textContent='MAPA INDISPONÍVEL';return}
     state.map=L.map('map',{zoomControl:false,attributionControl:true,preferCanvas:true}).setView([0,0],2);
-    L.tileLayer('https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png?key=cb1_5ukb_1_0d8c13b92704eb55c7e7fe4c',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'}).addTo(state.map);
+    const cartoTiles=L.tileLayer('https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png?key=cb1_5ukb_1_0d8c13b92704eb55c7e7fe4c',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'});
+    cartoTiles.on('tileerror',()=>{
+      if(state.tileFallback)return;
+      state.tileFallback=true;
+      console.warn('AIRSPACE: CARTO tiles indisponíveis; ativando mapa OSM.');
+      state.map.removeLayer(cartoTiles);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(state.map);
+      $('coordReadout').textContent='MAPA ALTERNATIVO (OSM)';
+    });
+    cartoTiles.addTo(state.map);
+    state.map.whenReady(()=>setTimeout(()=>state.map.invalidateSize(),250));
     L.control.zoom({position:'bottomright'}).addTo(state.map);
   }
   function updateCenter(){
@@ -162,7 +172,7 @@
   function startGps(){
     if(!('geolocation' in navigator)){setStatus('bad','GPS INDISPONÍVEL');return}
     setStatus('warn','LOCALIZANDO');
-    const onFix=pos=>{state.lat=pos.coords.latitude;state.lon=pos.coords.longitude;state.accuracy=pos.coords.accuracy;setStatus('good','GPS ATIVO');updateCenter();if(state.map&&state.started){if(state.lastFetch===0)state.map.setView([state.lat,state.lon],10);else state.map.panTo([state.lat,state.lon],{animate:false})}if(state.aircraft.length)refreshDerived();if(!state.lastFetch)fetchAircraft()};
+    const onFix=pos=>{state.lat=pos.coords.latitude;state.lon=pos.coords.longitude;state.accuracy=pos.coords.accuracy;setStatus('good','GPS ATIVO');updateCenter();if(state.map){setTimeout(()=>state.map.invalidateSize(),150)}if(state.map&&state.started){if(state.lastFetch===0)state.map.setView([state.lat,state.lon],10);else state.map.panTo([state.lat,state.lon],{animate:false})}if(state.aircraft.length)refreshDerived();if(!state.lastFetch)fetchAircraft()};
     const onErr=err=>{const msg=err.code===1?'PERMISSÃO NEGADA':err.code===2?'SINAL INDISPONÍVEL':'TEMPO ESGOTADO';setStatus('bad',msg);setConnection('GPS ERROR')};
     navigator.geolocation.getCurrentPosition(onFix,onErr,{enableHighAccuracy:true,maximumAge:15000,timeout:20000});
     if(state.watchId!==null)navigator.geolocation.clearWatch(state.watchId);
