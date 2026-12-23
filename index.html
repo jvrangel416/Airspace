@@ -276,7 +276,7 @@
       return w*h;
     };
     const keyOf=it=>it.id!==undefined?it.id:it.icao24;
-    const pointObstacles=items.map(it=>({left:it.x-9,right:it.x+9,top:it.y-9,bottom:it.y+9,id:keyOf(it)}));
+    const pointObstacles=items.map(it=>({left:it.x-13,right:it.x+13,top:it.y-13,bottom:it.y+13,id:keyOf(it)}));
     for(const item of ordered){
       const w=Math.min(item.w,Math.max(42,width-margin*2)),h=Math.min(item.h,Math.max(20,height-margin*2));
       let best=null;
@@ -470,10 +470,30 @@
       return {...a,x,y,callsign,detail,w:labelWidth,h:25,priority:(a.icao24===state.selected?10000:0)-a.distance};
     });
     radarTargets.forEach(a=>{
-      ctx.shadowColor='#60deea';ctx.shadowBlur=10;ctx.beginPath();ctx.arc(a.x,a.y,a.positionEstimated?4.2:(a.icao24===state.selected?4:2.8),0,Math.PI*2);
-      if(a.positionEstimated){ctx.strokeStyle=a.icao24===state.selected?'#fff2a8':'#76e6ee';ctx.lineWidth=1.4;ctx.stroke()}
-      else{ctx.fillStyle=a.icao24===state.selected?'#fff2a8':'#76e6ee';ctx.fill()}
-      ctx.shadowBlur=0;
+      const isHelicopter=classifyAircraft(a.category).kind==='helicopter';
+      const color=isHelicopter?'#ffad4d':'#4da3ff';
+      const selected=a.icao24===state.selected;
+      ctx.save();
+      ctx.translate(a.x,a.y);
+      ctx.shadowColor=color;ctx.shadowBlur=selected?15:9;
+      if(Number.isFinite(a.track)){
+        // ADS-B track is clockwise from north; the arrow's unrotated tip points north.
+        ctx.rotate(a.track*Math.PI/180);
+        ctx.beginPath();
+        ctx.moveTo(0,-10);ctx.lineTo(6,8);ctx.lineTo(0,4.5);ctx.lineTo(-6,8);ctx.closePath();
+        ctx.fillStyle=color;ctx.fill();
+        ctx.setLineDash(a.positionEstimated?[3,2]:[]);
+        ctx.lineWidth=selected?1.8:1;
+        ctx.strokeStyle=selected?'#fff2c4':'#071017';
+        ctx.stroke();ctx.setLineDash([]);
+      }else{
+        // No valid track: use a hollow diamond with a question mark rather than inventing a heading.
+        ctx.beginPath();ctx.moveTo(0,-7);ctx.lineTo(7,0);ctx.lineTo(0,7);ctx.lineTo(-7,0);ctx.closePath();
+        ctx.fillStyle='rgba(7,16,23,.9)';ctx.fill();
+        ctx.setLineDash([2,2]);ctx.strokeStyle=color;ctx.lineWidth=1.5;ctx.stroke();ctx.setLineDash([]);
+        ctx.shadowBlur=0;ctx.fillStyle=color;ctx.font='bold 9px monospace';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('?',0,0);
+      }
+      ctx.restore();
     });
     const radarLabels=resolveLabelPositions(radarTargets,w,h,4);
     radarTargets.forEach(a=>{
@@ -485,6 +505,9 @@
       ctx.textAlign='center';ctx.fillStyle='#e8fbff';ctx.font='bold 9px monospace';ctx.fillText(a.callsign,p.left,by+10);
       ctx.fillStyle='#a9dce4';ctx.font='8px monospace';ctx.fillText(a.detail,p.left,by+20);
     });ctx.fillStyle='#8199a4';ctx.font='9px monospace';ctx.textAlign='center';ctx.fillText(state.radius+' KM RANGE',cx,h-12);
+    ctx.textAlign='left';ctx.textBaseline='alphabetic';
+    ctx.fillStyle='#4da3ff';ctx.font='bold 9px monospace';ctx.fillText('➤ AVIÃO',8,h-12);
+    ctx.fillStyle='#ffad4d';ctx.fillText('➤ HELI',82,h-12);
   }
   function openModal(id){$(id).classList.add('open')};function closeModal(id){$(id).classList.remove('open')}
   let requestedOrientation='portrait';
