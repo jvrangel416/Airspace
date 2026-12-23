@@ -304,7 +304,8 @@
   $('testSource').addEventListener('click',async()=>{if(state.lat===null){$('settingsMessage').textContent='Primeiro, inicie a estação e permita a localização.';return}await fetchAircraft();$('settingsMessage').textContent=$('sourceStatus').textContent+' — '+$('connectionState').textContent});
   const landscapeQuery=window.matchMedia('(orientation: landscape) and (max-width: 1600px)');
   function applyOrientation(){
-    const landscape=window.innerWidth>window.innerHeight&&window.innerWidth<=1600;
+    const orientationType=screen.orientation&&typeof screen.orientation.type==='string'?screen.orientation.type:'';
+    const landscape=window.innerWidth<=1600&&(orientationType.startsWith('landscape')||window.matchMedia('(orientation: landscape)').matches||window.innerWidth>window.innerHeight);
     document.body.classList.toggle('airspace-landscape',landscape);
     setMode(landscape?'radar':'map');
     requestAnimationFrame(()=>requestAnimationFrame(()=>{
