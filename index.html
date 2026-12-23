@@ -52,6 +52,14 @@
     .plane-marker{width:24px;height:24px;display:grid;place-items:center;filter:drop-shadow(0 0 5px #70d9e9aa)}.plane-marker svg{width:23px;height:23px;overflow:visible}.plane-marker path{fill:#75e4ee;stroke:#07151b;stroke-width:.8}
     .plane-data{padding:2px 5px;border:1px solid #294653;border-radius:4px;background:rgba(5,13,19,.9);color:#a9dce4;font:9px var(--mono);white-space:nowrap}
     .plane-tag.predicted .plane-data{border-style:dashed;color:#c6e9ed}
+    .map-label-layer{position:absolute;inset:0;z-index:390;overflow:hidden;pointer-events:none}
+    body[data-mode=radar] .map-label-layer{display:none}
+    .map-aircraft-label{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:2px;max-width:156px;padding:4px 6px;border:1px solid rgba(74,137,148,.92);border-radius:5px;background:rgba(5,13,19,.94);box-shadow:0 2px 7px #0009;color:#e8fbff;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:700 10px var(--mono);line-height:1.15}
+    .map-aircraft-label .label-data{font:9px var(--mono);font-weight:400;color:#a9dce4}
+    .map-aircraft-label.predicted{border-style:dashed}
+    .aircraft-symbol{width:26px;height:26px;display:grid;place-items:center;filter:drop-shadow(0 0 5px #70d9e9aa)}
+    .aircraft-symbol svg{width:24px;height:24px;overflow:visible}
+    .aircraft-symbol path{fill:#75e4ee;stroke:#07151b;stroke-width:.8}
     .mode-switch{display:flex;gap:6px}.mode-switch .mode-btn{flex:1;min-height:36px;font:600 10px var(--mono);letter-spacing:.12em}
     .bottom-panel{max-height:24%;padding:7px 10px calc(7px + env(safe-area-inset-bottom))}
     .aircraft-section{margin-top:0;border-top:0;padding-top:0}.aircraft-head{margin-bottom:5px}
@@ -135,6 +143,7 @@
   <main class="main">
     <section class="map-wrap" id="mapWrap">
       <div id="map"></div>
+      <div id="mapLabels" class="map-label-layer" aria-hidden="true"></div>
       <svg id="radarGrid" viewBox="0 0 600 600" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
         <rect width="600" height="600" fill="#071017"/>
         <g fill="none" stroke="rgba(85,178,188,.42)" stroke-width="1.5">
@@ -206,7 +215,7 @@
 (()=>{
   'use strict';
   const $=id=>document.getElementById(id);
-  const state={lat:null,lon:null,accuracy:null,tileFallback:false,radius:50,mode:'map',interval:300,aircraft:[],selected:null,map:null,centerMarker:null,rangeCircle:null,markers:new Map(),watchId:null,timer:null,lastFetch:0,proxy:'',wakeLock:null,started:false,fetching:false};
+  const state={lat:null,lon:null,accuracy:null,tileFallback:false,radius:50,mode:'map',interval:300,aircraft:[],selected:null,map:null,centerMarker:null,rangeCircle:null,markers:new Map(),mapLabelNodes:new Map(),lastMapLabelLayout:0,watchId:null,timer:null,lastFetch:0,proxy:'',wakeLock:null,started:false,fetching:false};
   const M_TO_FT=3.28084, MS_TO_KT=1.943844, MS_TO_FPM=196.8504;
   const saved=(()=>{try{return JSON.parse(localStorage.getItem('airspace-settings')||'{}')}catch{return {}}})();
   const DEFAULT_PROXY='https://airspace-api.joaovictorprangel.workers.dev';
@@ -238,6 +247,45 @@
     return {lat:phi2*180/Math.PI,lon:((lambda2*180/Math.PI+540)%360)-180,estimated:true};
   }
   function fmt(n,d=0){return Number.isFinite(n)?n.toFixed(d):'—'}
+  function resolveLabelPositions(items,width,height,margin=6){
+    const directions=[[0,-1],[1,-1],[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1]];
+    const ordered=[...items].sort((a,b)=>(b.priority||0)-(a.priority||0));
+    const placed=[],result=new Map();
+    const areaOverlap=(a,b)=>{
+      const w=Math.max(0,Math.min(a.right,b.right)-Math.max(a.left,b.left));
+      const h=Math.max(0,Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top));
+      return w*h;
+    };
+    const pointObstacles=items.map(it=>({left:it.x-9,right:it.x+9,top:it.y-9,bottom:it.y+9,id:it.id}));
+    for(const item of ordered){
+      const w=Math.min(item.w,Math.max(42,width-margin*2)),h=Math.min(item.h,Math.max(20,height-margin*2));
+      let best=null;
+      for(let ring=0;ring<4;ring++){
+        const scale=1+ring*.58;
+        for(let d=0;d<directions.length;d++){
+          const [dx,dy]=directions[d];
+          const rawX=item.x+dx*(w/2+15)*scale;
+          const rawY=item.y+dy*(h/2+15)*scale;
+          const cx=Math.max(margin+w/2,Math.min(width-margin-w/2,rawX));
+          const cy=Math.max(margin+h/2,Math.min(height-margin-h/2,rawY));
+          const rect={left:cx-w/2,right:cx+w/2,top:cy-h/2,bottom:cy+h/2};
+          let overlap=0;
+          for(const other of placed)overlap+=areaOverlap(rect,other);
+          for(const obstacle of pointObstacles)if(obstacle.id!==item.id)overlap+=areaOverlap(rect,obstacle)*1.8;
+          const clampPenalty=(Math.abs(cx-rawX)+Math.abs(cy-rawY))*Math.max(w,h)*.6;
+          const score=overlap*1000+clampPenalty+ring*30+d*.01;
+          if(!best||score<best.score)best={score,rect,cx,cy,w,h,overlap};
+          if(overlap===0&&clampPenalty<1){best={score,rect,cx,cy,w,h,overlap};break}
+        }
+        if(best&&best.overlap===0&&best.score<ring*30+1)break;
+      }
+      if(best){
+        placed.push(best.rect);
+        result.set(item.id,{left:best.cx,top:best.cy,width:best.w,height:best.h});
+      }
+    }
+    return result;
+  }
   function initMap(){
     if(!window.L){$('coordReadout').textContent='MAPA INDISPONÍVEL';return}
     state.map=L.map('map',{zoomControl:false,attributionControl:true,preferCanvas:true}).setView([0,0],2);
@@ -312,7 +360,11 @@
     state.aircraft.slice(0,30).forEach(a=>{const card=document.createElement('button');card.className='aircraft-card'+(state.selected===a.icao24?' selected':'');card.dataset.icao24=a.icao24;card.innerHTML='<div class="callsign">'+escapeHtml(a.callsign)+'</div><div class="meta">'+(a.positionEstimated?'≈ ':'')+fmt(a.distance,1)+' KM · '+(a.alt===null?'ALT —':Math.round(a.alt*M_TO_FT).toLocaleString('pt-BR')+' FT')+'</div>';card.addEventListener('click',()=>selectAircraft(a.icao24));$('aircraftList').appendChild(card)});
     renderMarkers();drawRadar();
   }
-  function iconForAircraft(a){const rot=Number.isFinite(a.track)?a.track:0;const altitude=a.alt===null?'ALT —':Math.round(a.alt*M_TO_FT).toLocaleString('pt-BR')+' FT';const speed=a.velocity===null?'—':fmt(a.velocity*MS_TO_KT,0)+' KT';const html='<div class="plane-tag'+(a.positionEstimated?' predicted':'')+'"><div class="plane-callout">'+escapeHtml(a.callsign)+'</div><div class="plane-marker"><svg viewBox="0 0 24 24" style="transform:rotate('+rot+'deg)" aria-hidden="true"><path d="M12 1.5 14.1 9l7.3 4v2l-7.3-1.8v5.1l2.1 1.7v1.5L12 20.3l-4.2 1.2V20l2.1-1.7v-5.1L2.6 15v-2l7.3-4z"/></svg></div><div class="plane-data">'+altitude+' · '+speed+'</div></div>';return L.divIcon({className:'',html,iconSize:[148,64],iconAnchor:[74,32]})}
+  function iconForAircraft(a){
+    const rot=Number.isFinite(a.track)?a.track:0;
+    const html='<div class="aircraft-symbol"><svg viewBox="0 0 24 24" style="transform:rotate('+rot+'deg)" aria-hidden="true"><path d="M12 1.5 14.1 9l7.3 4v2l-7.3-1.8v5.1l2.1 1.7v1.5L12 20.3l-4.2 1.2V20l2.1-1.7v-5.1L2.6 15v-2l7.3-4z"/></svg></div>';
+    return L.divIcon({className:'',html,iconSize:[26,26],iconAnchor:[13,13]});
+  }
   function renderMarkers(){if(!state.map)return;const alive=new Set();state.aircraft.forEach(a=>{alive.add(a.icao24);let m=state.markers.get(a.icao24);if(!m){m=L.marker([a.lat,a.lon],{icon:iconForAircraft(a)}).addTo(state.map);m.on('click',()=>selectAircraft(a.icao24));state.markers.set(a.icao24,m)}else{m.setLatLng([a.lat,a.lon]);m.setIcon(iconForAircraft(a))}});for(const [id,m] of state.markers){if(!alive.has(id)){state.map.removeLayer(m);state.markers.delete(id)}}}
   function selectAircraft(id){const a=state.aircraft.find(x=>x.icao24===id);if(!a)return;state.selected=id;document.querySelectorAll('.aircraft-card').forEach((el,i)=>el.classList.toggle('selected',state.aircraft[i]?.icao24===id));$('detailCallsign').textContent=a.callsign+' // ICAO24 '+a.icao24.toUpperCase();const fields=[['DISTÂNCIA',fmt(a.distance,1)+' km'],['MARCAÇÃO',fmt(a.bearing,0)+'°'],['ALTITUDE BAROMÉTRICA',a.alt===null?'—':Math.round(a.alt*M_TO_FT).toLocaleString('pt-BR')+' ft'],['ALTITUDE GEOMÉTRICA',a.geoAlt===null?'—':Math.round(a.geoAlt*M_TO_FT).toLocaleString('pt-BR')+' ft'],['VELOCIDADE',a.velocity===null?'—':fmt(a.velocity*MS_TO_KT,0)+' kt'],['PROA',a.track===null?'—':fmt(a.track,0)+'°'],['RAZÃO VERTICAL',a.verticalRate===null?'—':(a.verticalRate>0?'+':'')+fmt(a.verticalRate*MS_TO_FPM,0)+' ft/min'],['PAÍS',a.country],['SQUAWK',a.squawk||'—'],['ESTADO',a.ground?'NO SOLO':'EM VOO']];$('detailGrid').innerHTML=fields.map(([k,v])=>'<div class="detail-cell"><div class="k">'+k+'</div><div class="v">'+escapeHtml(v)+'</div></div>').join('');$('detailModal').classList.add('open')}
   function refreshDerived(){updateProjectedPositions();state.aircraft=state.aircraft.map(a=>({...a,distance:haversine(state.lat,state.lon,a.lat,a.lon),bearing:bearing(state.lat,state.lon,a.lat,a.lon)})).filter(a=>a.distance<=state.radius).sort((a,b)=>a.distance-b.distance);renderAircraft()}
