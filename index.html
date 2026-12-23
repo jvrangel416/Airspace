@@ -256,7 +256,8 @@
       const h=Math.max(0,Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top));
       return w*h;
     };
-    const pointObstacles=items.map(it=>({left:it.x-9,right:it.x+9,top:it.y-9,bottom:it.y+9,id:it.id}));
+    const keyOf=it=>it.id!==undefined?it.id:it.icao24;
+    const pointObstacles=items.map(it=>({left:it.x-9,right:it.x+9,top:it.y-9,bottom:it.y+9,id:keyOf(it)}));
     for(const item of ordered){
       const w=Math.min(item.w,Math.max(42,width-margin*2)),h=Math.min(item.h,Math.max(20,height-margin*2));
       let best=null;
@@ -271,7 +272,7 @@
           const rect={left:cx-w/2,right:cx+w/2,top:cy-h/2,bottom:cy+h/2};
           let overlap=0;
           for(const other of placed)overlap+=areaOverlap(rect,other);
-          for(const obstacle of pointObstacles)if(obstacle.id!==item.id)overlap+=areaOverlap(rect,obstacle)*1.8;
+          for(const obstacle of pointObstacles)if(obstacle.id!==keyOf(item))overlap+=areaOverlap(rect,obstacle)*1.8;
           const clampPenalty=(Math.abs(cx-rawX)+Math.abs(cy-rawY))*Math.max(w,h)*.6;
           const score=overlap*1000+clampPenalty+ring*30+d*.01;
           if(!best||score<best.score)best={score,rect,cx,cy,w,h,overlap};
@@ -281,7 +282,7 @@
       }
       if(best){
         placed.push(best.rect);
-        result.set(item.id,{left:best.cx,top:best.cy,width:best.w,height:best.h});
+        result.set(keyOf(item),{left:best.cx,top:best.cy,width:best.w,height:best.h});
       }
     }
     return result;
@@ -310,7 +311,7 @@
     if(!state.rangeCircle)state.rangeCircle=L.circle(ll,{radius:state.radius*1000,color:'#62d9e8',weight:1,dashArray:'5 6',fillColor:'#2cb9cc',fillOpacity:.045}).addTo(state.map);else state.rangeCircle.setLatLng(ll).setRadius(state.radius*1000);
     $('coordReadout').textContent=state.lat.toFixed(4)+' / '+state.lon.toFixed(4);
   }
-  function setMode(mode){if(mode!=='map'&&mode!=='radar')mode='map';state.mode=mode;document.body.dataset.mode=mode;document.querySelectorAll('.mode-btn').forEach(b=>b.classList.toggle('active',b.dataset.mode===mode));$('map').style.display=(mode==='radar')?'none':'block';$('radarCanvas').style.display=(mode==='radar')?'block':'none';$('crosshair').style.display=(mode==='radar')?'block':'none';persist();requestAnimationFrame(()=>requestAnimationFrame(()=>{if(state.map)state.map.invalidateSize({pan:false});if(mode==='radar')drawRadar()}))}
+  function setMode(mode){if(mode!=='map'&&mode!=='radar')mode='map';state.mode=mode;document.body.dataset.mode=mode;document.querySelectorAll('.mode-btn').forEach(b=>b.classList.toggle('active',b.dataset.mode===mode));$('map').style.display=(mode==='radar')?'none':'block';$('radarCanvas').style.display=(mode==='radar')?'block':'none';$('crosshair').style.display=(mode==='radar')?'block':'none';persist();requestAnimationFrame(()=>requestAnimationFrame(()=>{if(state.map)state.map.invalidateSize({pan:false});if(mode==='radar')drawRadar();else renderMapLabels()}))}
   function startGps(){
     if(!('geolocation' in navigator)){setStatus('bad','GPS INDISPONÍVEL');return}
     setStatus('warn','LOCALIZANDO');
