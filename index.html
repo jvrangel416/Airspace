@@ -26,7 +26,7 @@
     .topbar{height:54px;flex:0 0 54px;display:flex;align-items:center;justify-content:space-between;padding:0 14px;border-bottom:1px solid var(--line);background:rgba(8,13,18,.96);z-index:500}
     .brand{display:flex;align-items:center;gap:9px;min-width:0}.brand-mark{width:28px;height:28px;border:1px solid #397484;border-radius:50%;display:grid;place-items:center;color:var(--cyan);font-size:17px;box-shadow:0 0 14px #4acde522}
     .brand-name{font:700 13px var(--mono);letter-spacing:.16em;white-space:nowrap}.brand-sub{font:9px var(--mono);color:var(--muted);letter-spacing:.18em;margin-top:2px}
-    .top-right{display:flex;align-items:center;gap:10px}.clock{font:11px var(--mono);color:#a8bac5;font-variant-numeric:tabular-nums}.status-pill{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:30px;padding:6px 9px;font:9px var(--mono);letter-spacing:.1em;color:var(--muted)}
+    .top-right{display:flex;align-items:center;gap:10px}.top-right .icon-btn{width:34px;min-width:34px;min-height:34px;font-size:18px}.clock{font:11px var(--mono);color:#a8bac5;font-variant-numeric:tabular-nums}.status-pill{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:30px;padding:6px 9px;font:9px var(--mono);letter-spacing:.1em;color:var(--muted)}
     .led{width:6px;height:6px;border-radius:50%;background:#71808b;box-shadow:0 0 8px currentColor}.led.good{background:var(--green);color:var(--green)}.led.warn{background:var(--amber);color:var(--amber)}.led.bad{background:var(--red);color:var(--red)}
     .main{flex:1;min-height:0;display:flex;flex-direction:column;position:relative}
     .map-wrap{position:relative;flex:1;min-height:180px;overflow:hidden;background:#0a131b}
@@ -77,7 +77,7 @@
 <div id="app">
   <header class="topbar">
     <div class="brand"><div class="brand-mark">⌖</div><div><div class="brand-name">AIRSPACE</div><div class="brand-sub">FIELD STATION // ADS-B</div></div></div>
-    <div class="top-right"><div class="clock" id="clock">--:--:--</div><div class="status-pill"><span class="led" id="gpsLed"></span><span id="gpsText">GPS OFF</span></div></div>
+    <div class="top-right"><button class="icon-btn" id="orientationBtn" aria-label="Alternar orientação" title="Alternar orientação da tela">↻</button><div class="clock" id="clock">--:--:--</div><div class="status-pill"><span class="led" id="gpsLed"></span><span id="gpsText">GPS OFF</span></div></div>
   </header>
   <main class="main">
     <section class="map-wrap" id="mapWrap">
@@ -236,6 +236,18 @@
     state.aircraft.forEach(a=>{const d=Math.min(1,a.distance/state.radius)*r,ang=(a.bearing-90)*Math.PI/180,x=cx+Math.cos(ang)*d,y=cy+Math.sin(ang)*d;ctx.fillStyle=a.icao24===state.selected?'#fff2a8':'#76e6ee';ctx.shadowColor='#60deea';ctx.shadowBlur=10;ctx.beginPath();ctx.arc(x,y,a.icao24===state.selected?4:2.8,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;const call=(a.callsign||a.icao24).trim();const alt=a.alt===null?'ALT —':Math.round(a.alt*M_TO_FT).toLocaleString('pt-BR')+' FT';const spd=a.velocity===null?'—':fmt(a.velocity*MS_TO_KT,0)+' KT';const line2=alt+' · '+spd;ctx.font='bold 9px monospace';const w1=ctx.measureText(call).width;ctx.font='8px monospace';const w2=ctx.measureText(line2).width;const bw=Math.min(Math.max(w1,w2)+8,138),bx=Math.max(3,Math.min(w-bw-3,x-bw/2)),by=Math.max(4,Math.min(h-34,y-29));ctx.fillStyle='rgba(5,13,19,.9)';ctx.strokeStyle='rgba(74,137,148,.85)';ctx.lineWidth=.7;ctx.fillRect(bx,by,bw,25);ctx.strokeRect(bx,by,bw,25);ctx.textAlign='center';ctx.fillStyle='#e8fbff';ctx.font='bold 9px monospace';ctx.fillText(call.slice(0,22),bx+bw/2,by+10);ctx.fillStyle='#a9dce4';ctx.font='8px monospace';ctx.fillText(line2,bx+bw/2,by+20)});ctx.fillStyle='#8199a4';ctx.font='9px monospace';ctx.textAlign='center';ctx.fillText(state.radius+' KM RANGE',cx,h-12);
   }
   function openModal(id){$(id).classList.add('open')};function closeModal(id){$(id).classList.remove('open')}
+  let requestedOrientation='portrait';
+  $('orientationBtn').addEventListener('click',async()=>{
+    const next=requestedOrientation==='portrait'?'landscape':'portrait';
+    try{
+      if(!document.fullscreenElement&&document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();
+      if(!screen.orientation||typeof screen.orientation.lock!=='function')throw new Error('Este navegador não permite travar a orientação. Ative a rotação automática do Android.');
+      await screen.orientation.lock(next);
+      requestedOrientation=next;
+      $('orientationBtn').textContent=next==='landscape'?'▣':'↻';
+      $('orientationBtn').title=next==='landscape'?'Mudar para retrato':'Mudar para paisagem';
+    }catch(err){$('orientationBtn').title=err.message;alert(err.message)}
+  });
   $('powerBtn').addEventListener('click',start);$('locateBtn').addEventListener('click',()=>{startGps();if(state.map&&state.lat!==null)state.map.setView([state.lat,state.lon],10)});$('settingsBtn').addEventListener('click',()=>openModal('settingsModal'));$('refreshBtn').addEventListener('click',fetchAircraft);
   $('radius').addEventListener('input',e=>{state.radius=Number(e.target.value);$('radiusValue').textContent=state.radius+' KM';$('rangeMetric').innerHTML=state.radius+'<span class="m-unit">KM</span>';updateCenter();persist();if(state.aircraft.length)refreshDerived();drawRadar()});
   $('refreshRate').addEventListener('change',e=>{state.interval=Number(e.target.value);persist();if(state.timer)clearInterval(state.timer);if(state.started)state.timer=setInterval(()=>{if(document.visibilityState==='visible')fetchAircraft()},state.interval*1000)});
