@@ -35,11 +35,12 @@ O aplicativo usa o endpoint configurado por padrão:
 A rota de dados é `GET /api/flights?lat={latitude}&lon={longitude}&radius={km}`.
 
 O Worker consulta nesta ordem:
-1. ADSB.lol
-2. Airplanes.live
-3. ADSB.fi
+1. ADSB.lol (`/v2/point`)
+2. ADSB.fi (`/api/v3/lat/lon/dist`)
 
-O primeiro provedor que responder com JSON válido é usado. Se todos falharem, a API retorna HTTP 502 com o estado de cada tentativa. O Worker valida latitude, longitude e raio antes de consultar as fontes. Não é necessário guardar segredos OpenSky para esse fluxo e o navegador nunca recebe credenciais.
+Airplanes.live não é usado nesta configuração sem chave de API.
+
+O primeiro provedor que responder com JSON válido é usado. O Worker aceita os campos `ac` e `aircraft`, pois as versões atuais das fontes podem usar envelopes diferentes. Se todos falharem, a API retorna HTTP 502 com o estado de cada tentativa. O Worker valida latitude, longitude e raio antes de consultar as fontes. Não é necessário guardar segredos OpenSky para esse fluxo e o navegador nunca recebe credenciais.
 
 ### Atualizar o Worker existente
 
