@@ -402,8 +402,7 @@
     if(width<2||height<2)return;
     const items=state.aircraft.map(a=>{
       const p=state.map.latLngToContainerPoint([a.lat,a.lon]);
-      const classification=classifyAircraft(a.category);
-      const callsign=(classification.short?classification.short+' · ':'')+(a.callsign||a.icao24).trim();
+      const callsign=(a.callsign||a.icao24).trim();
       const altitude=a.alt===null?'ALT —':Math.round(a.alt*M_TO_FT).toLocaleString('pt-BR')+' FT';
       const speed=a.velocity===null?'—':fmt(a.velocity*MS_TO_KT,0)+' KT';
       const detail=altitude+' · '+speed;
@@ -460,7 +459,7 @@
     const sweep=(Date.now()%12000)/12000*Math.PI*2-Math.PI/2;const grad=ctx.createLinearGradient(cx,cy,cx+Math.cos(sweep)*r,cy+Math.sin(sweep)*r);grad.addColorStop(0,'rgba(70,220,180,0)');grad.addColorStop(1,'rgba(70,220,180,.55)');ctx.strokeStyle=grad;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(cx+Math.cos(sweep)*r,cy+Math.sin(sweep)*r);ctx.stroke();
     const radarTargets=state.aircraft.map(a=>{
       const d=Math.min(1,a.distance/state.radius)*r,ang=(a.bearing-90)*Math.PI/180,x=cx+Math.cos(ang)*d,y=cy+Math.sin(ang)*d;
-      const classification=classifyAircraft(a.category);const callsign=((classification.short?classification.short+' · ':'')+(a.callsign||a.icao24).trim()).slice(0,22);
+      const callsign=(a.callsign||a.icao24).trim().slice(0,22);
       const altitude=a.alt===null?'ALT —':Math.round(a.alt*M_TO_FT).toLocaleString('pt-BR')+' FT';
       const speed=a.velocity===null?'—':fmt(a.velocity*MS_TO_KT,0)+' KT';
       const detail=altitude+' · '+speed;
