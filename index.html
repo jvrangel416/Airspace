@@ -109,7 +109,7 @@
 
 <div class="modal-backdrop" id="settingsModal"><section class="modal">
   <div class="modal-top"><div class="modal-title">CONFIGURAÇÕES DO SISTEMA</div><button class="close" data-close="settingsModal">✕</button></div>
-  <div class="field"><label for="proxyUrl">ENDPOINT DE DADOS / PROXY (OPCIONAL)</label><input id="proxyUrl" type="url" placeholder="https://seu-worker.workers.dev"><div class="help">Deixe vazio para tentar consultar o OpenSky diretamente. Caso o navegador bloqueie a chamada por CORS, configure o Worker incluído no pacote e informe aqui o endereço dele.</div></div>
+  <div class="field"><label for="proxyUrl">ENDPOINT DE DADOS / PROXY (OPCIONAL)</label><input id="proxyUrl" type="url" placeholder="https://airspace-api.joaovictorprangel.workers.dev"><div class="help">Deixe vazio para tentar consultar o OpenSky diretamente. Caso o navegador bloqueie a chamada por CORS, configure o Worker incluído no pacote e informe aqui o endereço dele.</div></div>
   <div class="notice">A chave secreta da API nunca deve ser colocada nesta tela nem no código do aplicativo. O proxy opcional guarda as credenciais no servidor.</div>
   <div class="field"><label>FONTE DE DADOS</label><div class="help">OpenSky Network · posições ADS-B / Mode S recebidas pela rede comunitária. A cobertura varia conforme os receptores disponíveis.</div></div>
   <div class="field"><label>USO DE DADOS</label><div class="help">A consulta padrão é feita a cada 5 minutos para reduzir o consumo de créditos. Contas anônimas têm cota menor; intervalos curtos podem esgotá-la. O serviço pode retornar HTTP 429 quando a cota acabar.</div></div>
@@ -131,7 +131,8 @@
   const state={lat:null,lon:null,accuracy:null,radius:50,mode:'map',interval:300,aircraft:[],selected:null,map:null,centerMarker:null,rangeCircle:null,markers:new Map(),watchId:null,timer:null,lastFetch:0,proxy:'',wakeLock:null,started:false,fetching:false};
   const M_TO_FT=3.28084, MS_TO_KT=1.943844, MS_TO_FPM=196.8504;
   const saved=(()=>{try{return JSON.parse(localStorage.getItem('airspace-settings')||'{}')}catch{return {}}})();
-  state.radius=Number(saved.radius)||50;state.mode=saved.mode||'map';state.interval=Number(saved.interval)||300;state.proxy=saved.proxy||'';
+  const DEFAULT_PROXY='https://airspace-api.joaovictorprangel.workers.dev';
+  state.radius=Number(saved.radius)||50;state.mode=saved.mode||'map';state.interval=Number(saved.interval)||300;state.proxy=saved.proxy||DEFAULT_PROXY;
   $('radius').value=state.radius;$('radiusValue').textContent=state.radius+' KM';$('rangeMetric').innerHTML=state.radius+'<span class="m-unit">KM</span>';$('refreshRate').value=String(state.interval);
   $('proxyUrl').value=state.proxy;
   const pad=n=>String(n).padStart(2,'0');
@@ -172,12 +173,26 @@
   async function start(){state.started=true;$('boot').style.display='none';await enterFullscreen();await requestWakeLock();startGps();setConnection('INICIANDO');if(state.timer)clearInterval(state.timer);state.timer=setInterval(()=>{if(document.visibilityState==='visible')fetchAircraft()},state.interval*1000);}
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&state.started){requestWakeLock();if(Date.now()-state.lastFetch>state.interval*1000)fetchAircraft()}});
   function bbox(){const latDelta=state.radius/111.32;const cos=Math.max(.15,Math.cos(state.lat*Math.PI/180));const lonDelta=state.radius/(111.32*cos);return {lamin:Math.max(-90,state.lat-latDelta),lamax:Math.min(90,state.lat+latDelta),lomin:Math.max(-180,state.lon-lonDelta),lomax:Math.min(180,state.lon+lonDelta)}}
-  async function getStates(){const b=bbox(),p=new URLSearchParams(Object.entries(b).map(([k,v])=>[k,v.toFixed(5)]));let url;if(state.proxy){url=state.proxy.replace(/\/$/,'')+'/api/states/all?'+p.toString()}else{url='https://opensky-network.org/api/states/all?'+p.toString()}
-    const ctl=new AbortController(),timeout=setTimeout(()=>ctl.abort(),18000);try{const res=await fetch(url,{headers:{Accept:'application/json'},signal:ctl.signal,cache:'no-store'});if(!res.ok){if(res.status===429)throw new Error('COTA DA API ESGOTADA (429). Aumente o intervalo ou aguarde a renovação.');if(res.status===401)throw new Error('AUTENTICAÇÃO DO PROXY INVÁLIDA (401).');throw new Error('FONTE RESPONDEU HTTP '+res.status)}return await res.json()}finally{clearTimeout(timeout)}}
+  async function getStates(){
+    const url=new URL(state.proxy.replace(/\/$/,'')+'/api/flights');
+    url.searchParams.set('lat',String(state.lat));
+    url.searchParams.set('lon',String(state.lon));
+    url.searchParams.set('radius',String(state.radius));
+    const ctl=new AbortController(),timeout=setTimeout(()=>ctl.abort(),22000);
+    try{
+      const res=await fetch(url,{headers:{Accept:'application/json'},signal:ctl.signal,cache:'no-store'});
+      if(!res.ok){
+        if(res.status===429)throw new Error('LIMITE DE CONSULTAS ATINGIDO (429). Aguarde antes de tentar novamente.');
+        if(res.status===522||res.status===502)throw new Error('PROXY SEM RESPOSTA ADEQUADA. Confira a publicação do Worker atualizado.');
+        throw new Error('FONTE RESPONDEU HTTP '+res.status);
+      }
+      return await res.json();
+    }finally{clearTimeout(timeout)}
+  }
   async function fetchAircraft(){if(!state.started||state.lat===null||state.fetching){if(state.lat===null)setConnection('AGUARDANDO GPS');return}state.fetching=true;setConnection('CONSULTANDO');setSource('CONSULTANDO ADS-B');$('refreshBtn').textContent='BUSCANDO…';$('refreshBtn').disabled=true;
-    try{const data=await getStates();const rows=Array.isArray(data.states)?data.states:[];const now=Date.now()/1000;const parsed=rows.map(r=>({icao24:r[0],callsign:(r[1]||'').trim()||r[0].toUpperCase(),country:r[2]||'—',timePosition:r[3],lastContact:r[4],lon:r[5],lat:r[6],alt:r[7],ground:r[8],velocity:r[9],track:r[10],verticalRate:r[11],geoAlt:r[13],squawk:r[14],category:r[17]})).filter(a=>Number.isFinite(a.lat)&&Number.isFinite(a.lon)).map(a=>({...a,distance:haversine(state.lat,state.lon,a.lat,a.lon),bearing:bearing(state.lat,state.lon,a.lat,a.lon)})).filter(a=>a.distance<=state.radius).sort((a,b)=>a.distance-b.distance);
+    try{const data=await getStates();const rows=Array.isArray(data.aircraft)?data.aircraft:[];const parsed=rows.map(r=>({icao24:String(r.hex||'').toLowerCase(),callsign:(r.flight||'').trim()||String(r.hex||'').toUpperCase(),country:r.country||'—',timePosition:r.seen_pos,lastContact:r.seen,lon:r.lon,lat:r.lat,alt:Number.isFinite(r.alt_baro)?r.alt_baro*0.3048:null,ground:r.alt_baro==='ground',velocity:Number.isFinite(r.gs)?r.gs*0.514444:null,track:r.track,verticalRate:Number.isFinite(r.baro_rate)?r.baro_rate*0.00508:null,geoAlt:Number.isFinite(r.alt_geom)?r.alt_geom*0.3048:null,squawk:r.squawk,category:r.category,source:data.source||'ADS-B'})).filter(a=>a.icao24&&Number.isFinite(a.lat)&&Number.isFinite(a.lon)).map(a=>({...a,distance:haversine(state.lat,state.lon,a.lat,a.lon),bearing:bearing(state.lat,state.lon,a.lat,a.lon)})).filter(a=>a.distance<=state.radius).sort((a,b)=>a.distance-b.distance);
       state.aircraft=parsed;state.lastFetch=Date.now();renderAircraft();$('lastUpdate').innerHTML=new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+'<span class="m-unit">LOCAL</span>';$('aircraftCount').innerHTML=parsed.length+'<span class="m-unit">ALVOS</span>';$('rangeMetric').innerHTML=state.radius+'<span class="m-unit">KM</span>';
-      setSource('OPENSKY // '+parsed.length+' ALVOS');setConnection('DADOS ATUALIZADOS');
+      setSource((data.source||'ADS-B')+' // '+parsed.length+' ALVOS');setConnection('DADOS ATUALIZADOS');
     }catch(err){console.error(err);const isCors=/Failed to fetch|NetworkError|Load failed|CORS/i.test(err.message);setSource('FALHA NA FONTE');setConnection(isCors?'CORS / PROXY NECESSÁRIO':'ERRO NA CONSULTA');$('aircraftList').innerHTML='<div class="subtle">'+(isCors?'A chamada direta foi bloqueada ou falhou. Configure o proxy OpenSky nas configurações.':escapeHtml(err.message))+'</div>';$('settingsMessage').textContent=isCors?'O navegador não conseguiu acessar o OpenSky diretamente. Use o Cloudflare Worker incluído no pacote como proxy HTTPS.':'';
     }finally{state.fetching=false;$('refreshBtn').textContent='ATUALIZAR';$('refreshBtn').disabled=false}}
   function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -212,25 +227,6 @@
   if('serviceWorker' in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(e=>console.warn('Service worker:',e));
 })();
 </script>
-  <script>
-(async () => {
-  try {
-    const response = await fetch(
-      "https://opensky-network.org/api/states/all?lamin=-23.65&lamax=-23.35&lomin=-47.05&lomax=-46.65"
-    );
 
-    const data = await response.json();
-
-    alert(
-      "AIRSPACE TESTE\n" +
-      "HTTP: " + response.status + "\n" +
-      "Aeronaves recebidas: " + (data.states?.length ?? 0)
-    );
-
-  } catch (error) {
-    alert("AIRSPACE TESTE\nFalha: " + error.message);
-  }
-})();
-</script>
 </body>
 </html>
