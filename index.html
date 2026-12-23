@@ -31,7 +31,8 @@
     .main{flex:1;min-height:0;display:flex;flex-direction:column;position:relative}
     .map-wrap{position:relative;flex:1;min-height:180px;overflow:hidden;background:#0a131b}
     #map{position:absolute;inset:0;background:#0a131b;z-index:1}
-    #radarCanvas{position:absolute;inset:0;width:100%;height:100%;z-index:2;display:none;background-color:#071017;background-image:linear-gradient(90deg,transparent calc(50% - .5px),rgba(85,178,188,.22) 50%,transparent calc(50% + .5px)),linear-gradient(0deg,transparent calc(50% - .5px),rgba(85,178,188,.22) 50%,transparent calc(50% + .5px)),radial-gradient(circle at center,transparent 23.8%,rgba(85,178,188,.25) 24.2%,transparent 24.6%,transparent 48.8%,rgba(85,178,188,.25) 49.2%,transparent 49.6%,transparent 73.8%,rgba(85,178,188,.25) 74.2%,transparent 74.6%,transparent 98.8%,rgba(85,178,188,.25) 99.2%,transparent 99.6%)}body[data-mode=both] #radarCanvas{background:transparent}
+    #radarGrid{position:absolute;inset:0;width:100%;height:100%;z-index:2;display:none;pointer-events:none}
+    #radarCanvas{position:absolute;inset:0;width:100%;height:100%;z-index:2;display:none;background:radial-gradient(circle at center,#10232b 0%,#09151c 62%,#071017 100%)}body[data-mode=both] #radarCanvas{background:transparent}
     .map-overlay{position:absolute;z-index:400;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;pointer-events:none}
     .readout{pointer-events:auto;background:rgba(7,14,20,.88);border:1px solid #314653;border-radius:8px;padding:8px 10px;backdrop-filter:blur(8px);box-shadow:0 6px 24px #0006}
     .readout .label{font:9px var(--mono);color:var(--muted);letter-spacing:.13em}.readout .value{font:600 12px var(--mono);margin-top:4px;font-variant-numeric:tabular-nums}
@@ -85,7 +86,8 @@
     body.airspace-landscape .crosshair{display:none!important}
     body.airspace-landscape .footer-line{display:none}
     body.airspace-landscape[data-mode="radar"] #map{display:none!important}
-    body.airspace-landscape[data-mode="radar"] #radarCanvas{display:block!important}
+    body.airspace-landscape[data-mode="radar"] #radarCanvas{display:block!important;background:transparent!important;z-index:3}
+    body.airspace-landscape[data-mode="radar"] #radarGrid{display:block!important}
     body.airspace-landscape[data-mode="map"] #map{display:block!important}
     body.airspace-landscape[data-mode="map"] #radarCanvas{display:none!important}
     body.airspace-landscape .modal-backdrop{align-items:center;justify-content:center;padding:6px;overflow:hidden}
@@ -97,6 +99,10 @@
     body.airspace-landscape .help{font-size:10px;line-height:1.4}
     body.airspace-landscape .toolbar{gap:5px;margin-top:7px}
     body.airspace-landscape .toolbar button{min-height:32px}
+    @media (orientation:landscape) and (max-width:1600px){
+      body[data-mode="radar"] #radarGrid{display:block}
+      body[data-mode="radar"] #radarCanvas{background:transparent!important;z-index:3}
+    }
     @media (min-width:700px){.topbar{height:62px;flex-basis:62px;padding:0 22px}.bottom-panel{padding:14px 20px;max-height:38%}.metric-row{max-width:600px}.aircraft-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));overflow:visible}.aircraft-card{width:auto}.map-overlay{top:16px;left:18px;right:18px}.modal{border-radius:14px;margin-bottom:24px}}
     @media (orientation:landscape) and (max-height:520px){.topbar{height:42px;flex-basis:42px}.bottom-panel{max-height:42%;padding:7px 12px}.metric-row{margin-bottom:5px}.metric{padding:5px 8px}.metric .m-value{font-size:14px}.aircraft-section{margin-top:6px;padding-top:6px}.footer-line{display:none}.brand-sub{display:none}}
     /* Mobile landscape: radar on the left, selectable aircraft list on the right. */
@@ -128,6 +134,19 @@
   <main class="main">
     <section class="map-wrap" id="mapWrap">
       <div id="map"></div>
+      <svg id="radarGrid" viewBox="0 0 600 600" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+        <rect width="600" height="600" fill="#071017"/>
+        <g fill="none" stroke="rgba(85,178,188,.42)" stroke-width="1.5">
+          <circle cx="300" cy="300" r="60"/><circle cx="300" cy="300" r="120"/>
+          <circle cx="300" cy="300" r="180"/><circle cx="300" cy="300" r="240"/>
+          <path d="M48 300H552M300 48V552"/>
+        </g>
+        <g fill="#9bb9c2" font-family="monospace" font-size="16" text-anchor="middle">
+          <text x="300" y="34">N</text><text x="300" y="578">S</text>
+          <text x="25" y="306">W</text><text x="575" y="306">E</text>
+        </g>
+        <circle cx="300" cy="300" r="5" fill="#80e0ad"/>
+      </svg>
       <canvas id="radarCanvas"></canvas>
       <div class="crosshair" id="crosshair"></div>
       <div class="map-overlay">
@@ -274,10 +293,12 @@
   function renderMarkers(){if(!state.map)return;const alive=new Set();state.aircraft.forEach(a=>{alive.add(a.icao24);let m=state.markers.get(a.icao24);if(!m){m=L.marker([a.lat,a.lon],{icon:iconForAircraft(a)}).addTo(state.map);m.on('click',()=>selectAircraft(a.icao24));state.markers.set(a.icao24,m)}else{m.setLatLng([a.lat,a.lon]);m.setIcon(iconForAircraft(a))}});for(const [id,m] of state.markers){if(!alive.has(id)){state.map.removeLayer(m);state.markers.delete(id)}}}
   function selectAircraft(id){const a=state.aircraft.find(x=>x.icao24===id);if(!a)return;state.selected=id;document.querySelectorAll('.aircraft-card').forEach((el,i)=>el.classList.toggle('selected',state.aircraft[i]?.icao24===id));$('detailCallsign').textContent=a.callsign+' // ICAO24 '+a.icao24.toUpperCase();const fields=[['DISTÂNCIA',fmt(a.distance,1)+' km'],['MARCAÇÃO',fmt(a.bearing,0)+'°'],['ALTITUDE BAROMÉTRICA',a.alt===null?'—':Math.round(a.alt*M_TO_FT).toLocaleString('pt-BR')+' ft'],['ALTITUDE GEOMÉTRICA',a.geoAlt===null?'—':Math.round(a.geoAlt*M_TO_FT).toLocaleString('pt-BR')+' ft'],['VELOCIDADE',a.velocity===null?'—':fmt(a.velocity*MS_TO_KT,0)+' kt'],['PROA',a.track===null?'—':fmt(a.track,0)+'°'],['RAZÃO VERTICAL',a.verticalRate===null?'—':(a.verticalRate>0?'+':'')+fmt(a.verticalRate*MS_TO_FPM,0)+' ft/min'],['PAÍS',a.country],['SQUAWK',a.squawk||'—'],['ESTADO',a.ground?'NO SOLO':'EM VOO']];$('detailGrid').innerHTML=fields.map(([k,v])=>'<div class="detail-cell"><div class="k">'+k+'</div><div class="v">'+escapeHtml(v)+'</div></div>').join('');$('detailModal').classList.add('open')}
   function refreshDerived(){state.aircraft=state.aircraft.map(a=>({...a,distance:haversine(state.lat,state.lon,a.lat,a.lon),bearing:bearing(state.lat,state.lon,a.lat,a.lon)})).filter(a=>a.distance<=state.radius).sort((a,b)=>a.distance-b.distance);renderAircraft()}
-  function drawRadar(){const c=$('radarCanvas');if(state.mode!=='radar'||c.style.display==='none')return;const rect=c.getBoundingClientRect();const w=rect.width,h=rect.height;if(w<2||h<2)return;const dpr=Math.min(window.devicePixelRatio||1,2);const pixelW=Math.max(1,Math.round(w*dpr)),pixelH=Math.max(1,Math.round(h*dpr));if(c.width!==pixelW||c.height!==pixelH){c.width=pixelW;c.height=pixelH}const ctx=c.getContext('2d');if(!ctx)return;ctx.setTransform(dpr,0,0,dpr,0,0);const cx=w/2,cy=h/2+8,r=Math.max(45,Math.min(w,h)*.39);ctx.clearRect(0,0,w,h);
-    ctx.strokeStyle='rgba(85,178,188,.25)';ctx.lineWidth=1;for(let i=1;i<=4;i++){ctx.beginPath();ctx.arc(cx,cy,r*i/4,0,Math.PI*2);ctx.stroke()}ctx.beginPath();ctx.moveTo(cx-r,cy);ctx.lineTo(cx+r,cy);ctx.moveTo(cx,cy-r);ctx.lineTo(cx,cy+r);ctx.stroke();
-    ctx.fillStyle='#7fa4af';ctx.font='9px monospace';ctx.textAlign='center';ctx.fillText('N',cx,cy-r-9);ctx.fillText('S',cx,cy+r+14);ctx.textAlign='left';ctx.fillText('W',cx-r-14,cy+3);ctx.textAlign='right';ctx.fillText('E',cx+r+14,cy+3);
-    ctx.fillStyle='#80e0ad';ctx.beginPath();ctx.arc(cx,cy,3.5,0,Math.PI*2);ctx.fill();
+  function drawRadar(){const c=$('radarCanvas');if(state.mode!=='radar'||c.style.display==='none')return;const rect=c.getBoundingClientRect();const w=rect.width,h=rect.height;if(w<2||h<2)return;const dpr=Math.min(window.devicePixelRatio||1,2);const pixelW=Math.max(1,Math.round(w*dpr)),pixelH=Math.max(1,Math.round(h*dpr));if(c.width!==pixelW||c.height!==pixelH){c.width=pixelW;c.height=pixelH}const ctx=c.getContext('2d');if(!ctx)return;ctx.setTransform(dpr,0,0,dpr,0,0);const landscapeRadar=document.body.classList.contains('airspace-landscape')||window.matchMedia('(orientation:landscape) and (max-width:1600px)').matches;const cx=w/2,cy=h/2+(landscapeRadar?0:8),r=Math.max(45,Math.min(w,h)*.39);ctx.clearRect(0,0,w,h);
+    if(!landscapeRadar){
+      ctx.strokeStyle='rgba(85,178,188,.25)';ctx.lineWidth=1;for(let i=1;i<=4;i++){ctx.beginPath();ctx.arc(cx,cy,r*i/4,0,Math.PI*2);ctx.stroke()}ctx.beginPath();ctx.moveTo(cx-r,cy);ctx.lineTo(cx+r,cy);ctx.moveTo(cx,cy-r);ctx.lineTo(cx,cy+r);ctx.stroke();
+      ctx.fillStyle='#7fa4af';ctx.font='9px monospace';ctx.textAlign='center';ctx.fillText('N',cx,cy-r-9);ctx.fillText('S',cx,cy+r+14);ctx.textAlign='left';ctx.fillText('W',cx-r-14,cy+3);ctx.textAlign='right';ctx.fillText('E',cx+r+14,cy+3);
+      ctx.fillStyle='#80e0ad';ctx.beginPath();ctx.arc(cx,cy,3.5,0,Math.PI*2);ctx.fill();
+    }
     const sweep=(Date.now()%12000)/12000*Math.PI*2-Math.PI/2;const grad=ctx.createLinearGradient(cx,cy,cx+Math.cos(sweep)*r,cy+Math.sin(sweep)*r);grad.addColorStop(0,'rgba(70,220,180,0)');grad.addColorStop(1,'rgba(70,220,180,.55)');ctx.strokeStyle=grad;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(cx,cy);ctx.lineTo(cx+Math.cos(sweep)*r,cy+Math.sin(sweep)*r);ctx.stroke();
     state.aircraft.forEach(a=>{const d=Math.min(1,a.distance/state.radius)*r,ang=(a.bearing-90)*Math.PI/180,x=cx+Math.cos(ang)*d,y=cy+Math.sin(ang)*d;ctx.fillStyle=a.icao24===state.selected?'#fff2a8':'#76e6ee';ctx.shadowColor='#60deea';ctx.shadowBlur=10;ctx.beginPath();ctx.arc(x,y,a.icao24===state.selected?4:2.8,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;const call=(a.callsign||a.icao24).trim();const alt=a.alt===null?'ALT —':Math.round(a.alt*M_TO_FT).toLocaleString('pt-BR')+' FT';const spd=a.velocity===null?'—':fmt(a.velocity*MS_TO_KT,0)+' KT';const line2=alt+' · '+spd;ctx.font='bold 9px monospace';const w1=ctx.measureText(call).width;ctx.font='8px monospace';const w2=ctx.measureText(line2).width;const bw=Math.min(Math.max(w1,w2)+8,138),bx=Math.max(3,Math.min(w-bw-3,x-bw/2)),by=Math.max(4,Math.min(h-34,y-29));ctx.fillStyle='rgba(5,13,19,.9)';ctx.strokeStyle='rgba(74,137,148,.85)';ctx.lineWidth=.7;ctx.fillRect(bx,by,bw,25);ctx.strokeRect(bx,by,bw,25);ctx.textAlign='center';ctx.fillStyle='#e8fbff';ctx.font='bold 9px monospace';ctx.fillText(call.slice(0,22),bx+bw/2,by+10);ctx.fillStyle='#a9dce4';ctx.font='8px monospace';ctx.fillText(line2,bx+bw/2,by+20)});ctx.fillStyle='#8199a4';ctx.font='9px monospace';ctx.textAlign='center';ctx.fillText(state.radius+' KM RANGE',cx,h-12);
   }
