@@ -365,8 +365,42 @@
     const html='<div class="aircraft-symbol"><svg viewBox="0 0 24 24" style="transform:rotate('+rot+'deg)" aria-hidden="true"><path d="M12 1.5 14.1 9l7.3 4v2l-7.3-1.8v5.1l2.1 1.7v1.5L12 20.3l-4.2 1.2V20l2.1-1.7v-5.1L2.6 15v-2l7.3-4z"/></svg></div>';
     return L.divIcon({className:'',html,iconSize:[26,26],iconAnchor:[13,13]});
   }
-  function renderMarkers(){if(!state.map)return;const alive=new Set();state.aircraft.forEach(a=>{alive.add(a.icao24);let m=state.markers.get(a.icao24);if(!m){m=L.marker([a.lat,a.lon],{icon:iconForAircraft(a)}).addTo(state.map);m.on('click',()=>selectAircraft(a.icao24));state.markers.set(a.icao24,m)}else{m.setLatLng([a.lat,a.lon]);m.setIcon(iconForAircraft(a))}});for(const [id,m] of state.markers){if(!alive.has(id)){state.map.removeLayer(m);state.markers.delete(id)}}}
-  function selectAircraft(id){const a=state.aircraft.find(x=>x.icao24===id);if(!a)return;state.selected=id;document.querySelectorAll('.aircraft-card').forEach((el,i)=>el.classList.toggle('selected',state.aircraft[i]?.icao24===id));$('detailCallsign').textContent=a.callsign+' // ICAO24 '+a.icao24.toUpperCase();const fields=[['DISTÂNCIA',fmt(a.distance,1)+' km'],['MARCAÇÃO',fmt(a.bearing,0)+'°'],['ALTITUDE BAROMÉTRICA',a.alt===null?'—':Math.round(a.alt*M_TO_FT).toLocaleString('pt-BR')+' ft'],['ALTITUDE GEOMÉTRICA',a.geoAlt===null?'—':Math.round(a.geoAlt*M_TO_FT).toLocaleString('pt-BR')+' ft'],['VELOCIDADE',a.velocity===null?'—':fmt(a.velocity*MS_TO_KT,0)+' kt'],['PROA',a.track===null?'—':fmt(a.track,0)+'°'],['RAZÃO VERTICAL',a.verticalRate===null?'—':(a.verticalRate>0?'+':'')+fmt(a.verticalRate*MS_TO_FPM,0)+' ft/min'],['PAÍS',a.country],['SQUAWK',a.squawk||'—'],['ESTADO',a.ground?'NO SOLO':'EM VOO']];$('detailGrid').innerHTML=fields.map(([k,v])=>'<div class="detail-cell"><div class="k">'+k+'</div><div class="v">'+escapeHtml(v)+'</div></div>').join('');$('detailModal').classList.add('open')}
+  function renderMarkers(){if(!state.map)return;const alive=new Set();state.aircraft.forEach(a=>{alive.add(a.icao24);let m=state.markers.get(a.icao24);if(!m){m=L.marker([a.lat,a.lon],{icon:iconForAircraft(a)}).addTo(state.map);m.on('click',()=>selectAircraft(a.icao24));state.markers.set(a.icao24,m)}else{m.setLatLng([a.lat,a.lon]);m.setIcon(iconForAircraft(a))}});for(const [id,m] of state.markers){if(!alive.has(id)){state.map.removeLayer(m);state.markers.delete(id)}}renderMapLabels()}
+  function renderMapLabels(){
+    if(!state.map||state.mode==='radar')return;
+    const layer=$('mapLabels'),width=layer.clientWidth,height=layer.clientHeight;
+    if(width<2||height<2)return;
+    const items=state.aircraft.map(a=>{
+      const p=state.map.latLngToContainerPoint([a.lat,a.lon]);
+      const callsign=(a.callsign||a.icao24).trim();
+      const altitude=a.alt===null?'ALT —':Math.round(a.alt*M_TO_FT).toLocaleString('pt-BR')+' FT';
+      const speed=a.velocity===null?'—':fmt(a.velocity*MS_TO_KT,0)+' KT';
+      const detail=altitude+' · '+speed;
+      const labelWidth=Math.min(156,Math.max(78,callsign.length*6.2,detail.length*5.5)+16);
+      return {...a,x:p.x,y:p.y,w:labelWidth,h:34,callsign,detail,priority:(a.icao24===state.selected?10000:0)-a.distance};
+    }).filter(a=>a.x>-24&&a.x<width+24&&a.y>-24&&a.y<height+24);
+    const positions=resolveLabelPositions(items,width,height,5);
+    const alive=new Set();
+    items.forEach(a=>{
+      const pos=positions.get(a.icao24);if(!pos)return;
+      alive.add(a.icao24);
+      let node=state.mapLabelNodes.get(a.icao24);
+      if(!node){
+        node=document.createElement('div');node.className='map-aircraft-label';
+        const call=document.createElement('div');call.className='label-call';
+        const detail=document.createElement('div');detail.className='label-data';
+        node.append(call,detail);layer.appendChild(node);state.mapLabelNodes.set(a.icao24,node);
+      }
+      node.classList.toggle('predicted',!!a.positionEstimated);
+      node.children[0].textContent=a.callsign;
+      node.children[1].textContent=a.detail;
+      node.style.left=pos.left+'px';node.style.top=pos.top+'px';node.style.width=pos.width+'px';
+      node.style.zIndex=String(Math.round(1000+(a.icao24===state.selected?100:0)-a.distance));
+    });
+    for(const [id,node] of state.mapLabelNodes){if(!alive.has(id)){node.remove();state.mapLabelNodes.delete(id)}}
+    state.lastMapLabelLayout=Date.now();
+  }
+  function selectAircraft(id){const a=state.aircraft.find(x=>x.icao24===id);if(!a)return;state.selected=id;renderMapLabels();document.querySelectorAll('.aircraft-card').forEach((el,i)=>el.classList.toggle('selected',state.aircraft[i]?.icao24===id));$('detailCallsign').textContent=a.callsign+' // ICAO24 '+a.icao24.toUpperCase();const fields=[['DISTÂNCIA',fmt(a.distance,1)+' km'],['MARCAÇÃO',fmt(a.bearing,0)+'°'],['ALTITUDE BAROMÉTRICA',a.alt===null?'—':Math.round(a.alt*M_TO_FT).toLocaleString('pt-BR')+' ft'],['ALTITUDE GEOMÉTRICA',a.geoAlt===null?'—':Math.round(a.geoAlt*M_TO_FT).toLocaleString('pt-BR')+' ft'],['VELOCIDADE',a.velocity===null?'—':fmt(a.velocity*MS_TO_KT,0)+' kt'],['PROA',a.track===null?'—':fmt(a.track,0)+'°'],['RAZÃO VERTICAL',a.verticalRate===null?'—':(a.verticalRate>0?'+':'')+fmt(a.verticalRate*MS_TO_FPM,0)+' ft/min'],['PAÍS',a.country],['SQUAWK',a.squawk||'—'],['ESTADO',a.ground?'NO SOLO':'EM VOO']];$('detailGrid').innerHTML=fields.map(([k,v])=>'<div class="detail-cell"><div class="k">'+k+'</div><div class="v">'+escapeHtml(v)+'</div></div>').join('');$('detailModal').classList.add('open')}
   function refreshDerived(){updateProjectedPositions();state.aircraft=state.aircraft.map(a=>({...a,distance:haversine(state.lat,state.lon,a.lat,a.lon),bearing:bearing(state.lat,state.lon,a.lat,a.lon)})).filter(a=>a.distance<=state.radius).sort((a,b)=>a.distance-b.distance);renderAircraft()}
   function updateProjectedPositions(now=Date.now()){
     if(!state.aircraft.length)return;
