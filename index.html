@@ -109,10 +109,10 @@
 
 <div class="modal-backdrop" id="settingsModal"><section class="modal">
   <div class="modal-top"><div class="modal-title">CONFIGURAÇÕES DO SISTEMA</div><button class="close" data-close="settingsModal">✕</button></div>
-  <div class="field"><label for="proxyUrl">ENDPOINT DE DADOS / PROXY (OPCIONAL)</label><input id="proxyUrl" type="url" placeholder="https://airspace-api.joaovictorprangel.workers.dev"><div class="help">Deixe vazio para tentar consultar o OpenSky diretamente. Caso o navegador bloqueie a chamada por CORS, configure o Worker incluído no pacote e informe aqui o endereço dele.</div></div>
+  <div class="field"><label for="proxyUrl">ENDPOINT DE DADOS / PROXY (OPCIONAL)</label><input id="proxyUrl" type="url" placeholder="https://airspace-api.joaovictorprangel.workers.dev"><div class="help">O aplicativo consulta o Cloudflare Worker, que alterna automaticamente entre ADSB.lol, Airplanes.live e ADSB.fi. Use o endereço padrão ou informe outro Worker compatível.</div></div>
   <div class="notice">A chave secreta da API nunca deve ser colocada nesta tela nem no código do aplicativo. O proxy opcional guarda as credenciais no servidor.</div>
-  <div class="field"><label>FONTE DE DADOS</label><div class="help">OpenSky Network · posições ADS-B / Mode S recebidas pela rede comunitária. A cobertura varia conforme os receptores disponíveis.</div></div>
-  <div class="field"><label>USO DE DADOS</label><div class="help">A consulta padrão é feita a cada 5 minutos para reduzir o consumo de créditos. Contas anônimas têm cota menor; intervalos curtos podem esgotá-la. O serviço pode retornar HTTP 429 quando a cota acabar.</div></div>
+  <div class="field"><label>FONTE DE DADOS</label><div class="help">ADSB.lol · Airplanes.live · ADSB.fi. Fontes comunitárias ADS-B; a cobertura varia conforme os receptores disponíveis.</div></div>
+  <div class="field"><label>USO DE DADOS</label><div class="help">A consulta padrão é feita a cada 5 minutos. O Worker usa o primeiro provedor disponível e alterna para os demais quando há falha. Respostas podem variar conforme cobertura e limites de cada fonte.</div></div>
   <div id="settingsMessage" class="help"></div>
   <div class="toolbar"><button id="saveSettings" class="grow">SALVAR CONFIGURAÇÕES</button><button id="testSource">TESTAR FONTE</button></div>
 </section></div>
