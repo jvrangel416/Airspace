@@ -1,65 +1,35 @@
-// Cloudflare Worker: secure proxy for the AIRSPACE PWA.
-// Store API credentials as Worker secrets, never in the browser application.
-let tokenValue = null;
-let tokenExpiresAt = 0;
-
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-  'Access-Control-Max-Age': '86400'
-};
-
-async function getAccessToken(env) {
-  if (!env.OPEN_SKY_CLIENT_ID || !env.OPEN_SKY_CLIENT_SECRET) return null;
-  if (tokenValue && Date.now() < tokenExpiresAt - 60000) return tokenValue;
-  const body = new URLSearchParams({
-    grant_type: 'client_credentials',
-    client_id: env.OPEN_SKY_CLIENT_ID,
-    client_secret: env.OPEN_SKY_CLIENT_SECRET
-  });
-  const response = await fetch('https://auth.opensky-network.org/auth/realms/opensky-network/protocol/openid-connect/token', {
-    method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body
-  });
-  if (!response.ok) throw new Error(`OpenSky token endpoint returned ${response.status}`);
-  const data = await response.json();
-  tokenValue = data.access_token;
-  tokenExpiresAt = Date.now() + (Number(data.expires_in || 1800) * 1000);
-  return tokenValue;
+// AIRSPACE ADS-B multi-provider proxy.
+// API credentials stay in Cloudflare secrets; no credentials are sent to the browser.
+const CORS={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Methods":"GET, OPTIONS","Access-Control-Allow-Headers":"Content-Type","Access-Control-Max-Age":"86400"};
+const json=(body,status=200,extra={})=>new Response(JSON.stringify(body),{status,headers:{...CORS,"Content-Type":"application/json; charset=utf-8","Cache-Control":"public, max-age=5",...extra}});
+async function getJson(url,ms=9000){
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),ms);
+ try{const response=await fetch(url,{headers:{Accept:"application/json","User-Agent":"AIRSPACE-Field-Station/0.2"},signal:controller.signal,cf:{cacheTtl:5,cacheEverything:true}});if(!response.ok)throw new Error("HTTP "+response.status);return await response.json();}
+ finally{clearTimeout(timer);}
 }
-
-export default {
-  async fetch(request, env) {
-    const url = new URL(request.url);
-    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: corsHeaders });
-    if (request.method !== 'GET' || url.pathname !== '/api/states/all') {
-      return new Response('Not found', { status: 404, headers: corsHeaders });
-    }
-    const names = ['lamin', 'lamax', 'lomin', 'lomax'];
-    const values = {};
-    for (const name of names) {
-      const value = Number(url.searchParams.get(name));
-      if (!Number.isFinite(value)) return new Response(`Missing or invalid ${name}`, { status: 400, headers: corsHeaders });
-      values[name] = value;
-    }
-    if (values.lamin < -90 || values.lamax > 90 || values.lomin < -180 || values.lomax > 180 || values.lamin >= values.lamax || values.lomin >= values.lomax) {
-      return new Response('Invalid geographic bounding box', { status: 400, headers: corsHeaders });
-    }
-    const upstreamUrl = new URL('https://opensky-network.org/api/states/all');
-    for (const name of names) upstreamUrl.searchParams.set(name, String(values[name]));
-    try {
-      const token = await getAccessToken(env);
-      const headers = { 'Accept': 'application/json' };
-      if (token) headers.Authorization = `Bearer ${token}`;
-      const upstream = await fetch(upstreamUrl, { headers, cf: { cacheTtl: 8, cacheEverything: true } });
-      const responseHeaders = new Headers(corsHeaders);
-      responseHeaders.set('Content-Type', upstream.headers.get('Content-Type') || 'application/json');
-      responseHeaders.set('Cache-Control', 'public, max-age=8');
-      const remaining = upstream.headers.get('X-Rate-Limit-Remaining');
-      if (remaining) responseHeaders.set('X-Rate-Limit-Remaining', remaining);
-      return new Response(upstream.body, { status: upstream.status, headers: responseHeaders });
-    } catch (error) {
-      return new Response(JSON.stringify({ error: error.message }), { status: 502, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
-    }
-  }
-};
+function normalize(data,source){
+ const rows=Array.isArray(data?.aircraft)?data.aircraft:[];
+ return rows.filter(a=>a.hex&&Number.isFinite(a.lat)&&Number.isFinite(a.lon)).map(a=>({hex:String(a.hex).toLowerCase(),flight:String(a.flight||"").trim(),lat:a.lat,lon:a.lon,alt_baro:a.alt_baro,alt_geom:a.alt_geom,gs:a.gs,track:a.track,baro_rate:a.baro_rate,squawk:a.squawk,category:a.category,seen:a.seen,seen_pos:a.seen_pos,source}));
+}
+const finite=v=>v!==null&&v!==""&&Number.isFinite(Number(v));
+export default {async fetch(request){
+ const url=new URL(request.url);
+ if(request.method==="OPTIONS")return new Response(null,{status:204,headers:CORS});
+ if(request.method!=="GET"||url.pathname!=="/api/flights")return json({error:"Not found"},404);
+ const lr=url.searchParams.get("lat"),or=url.searchParams.get("lon"),rr=url.searchParams.get("radius");
+ if(!finite(lr)||!finite(or)||!finite(rr))return json({error:"lat, lon and radius are required"},400);
+ const lat=Number(lr),lon=Number(or),radiusKm=Number(rr);
+ if(lat < -90||lat > 90||lon < -180||lon > 180||radiusKm < 5||radiusKm > 250)return json({error:"Invalid geographic range"},400);
+ const radiusNm=Math.max(3,Math.ceil(radiusKm/1.852));
+ const providers=[
+  {name:"adsb.lol",url:`https://api.adsb.lol/v2/lat/${lat}/lon/${lon}/dist/${radiusNm}`},
+  {name:"airplanes.live",url:`https://api.airplanes.live/v2/point/${lat}/${lon}/${radiusNm}`},
+  {name:"adsb.fi",url:`https://opendata.adsb.fi/api/v3/lat/${lat}/lon/${lon}/dist/${radiusNm}`}
+ ];
+ const errors=[];
+ for(const p of providers){
+  try{const data=await getJson(p.url);if(!Array.isArray(data?.aircraft)){errors.push(p.name+" invalid response");continue;}return json({source:p.name,aircraft:normalize(data,p.name),receivedAt:new Date().toISOString(),center:{lat,lon},radiusKm});}
+  catch(e){errors.push(p.name+" "+String(e?.message||"unavailable").slice(0,60));}
+ }
+ return json({error:"All ADS-B providers unavailable",details:errors},502,{"Cache-Control":"no-store"});
+}};
