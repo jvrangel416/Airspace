@@ -31,7 +31,7 @@
     .main{flex:1;min-height:0;display:flex;flex-direction:column;position:relative}
     .map-wrap{position:relative;flex:1;min-height:180px;overflow:hidden;background:#0a131b}
     #map{position:absolute;inset:0;background:#0a131b;z-index:1}
-    #radarCanvas{position:absolute;inset:0;width:100%;height:100%;z-index:2;display:none;background:radial-gradient(circle at center,#10232b 0%,#09151c 62%,#071017 100%)}body[data-mode=both] #radarCanvas{background:transparent}
+    #radarCanvas{position:absolute;inset:0;width:100%;height:100%;z-index:2;display:none;background-color:#071017;background-image:linear-gradient(90deg,transparent calc(50% - .5px),rgba(85,178,188,.22) 50%,transparent calc(50% + .5px)),linear-gradient(0deg,transparent calc(50% - .5px),rgba(85,178,188,.22) 50%,transparent calc(50% + .5px)),radial-gradient(circle at center,transparent 23.8%,rgba(85,178,188,.25) 24.2%,transparent 24.6%,transparent 48.8%,rgba(85,178,188,.25) 49.2%,transparent 49.6%,transparent 73.8%,rgba(85,178,188,.25) 74.2%,transparent 74.6%,transparent 98.8%,rgba(85,178,188,.25) 99.2%,transparent 99.6%)}body[data-mode=both] #radarCanvas{background:transparent}
     .map-overlay{position:absolute;z-index:400;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;pointer-events:none}
     .readout{pointer-events:auto;background:rgba(7,14,20,.88);border:1px solid #314653;border-radius:8px;padding:8px 10px;backdrop-filter:blur(8px);box-shadow:0 6px 24px #0006}
     .readout .label{font:9px var(--mono);color:var(--muted);letter-spacing:.13em}.readout .value{font:600 12px var(--mono);margin-top:4px;font-variant-numeric:tabular-nums}
@@ -57,6 +57,46 @@
     .modal-backdrop{position:fixed;inset:0;z-index:1000;background:#0009;display:none;align-items:flex-end;justify-content:center;backdrop-filter:blur(4px)}.modal-backdrop.open{display:flex}.modal{width:100%;max-width:560px;background:#0d1720;border:1px solid #314653;border-radius:16px 16px 0 0;padding:17px 16px calc(17px + env(safe-area-inset-bottom));box-shadow:0 -12px 40px #0008;max-height:88dvh;overflow:auto}.modal-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}.modal-title{font:700 12px var(--mono);letter-spacing:.15em}.close{width:34px;min-width:34px;padding:0}.field{display:grid;gap:6px;margin:12px 0}.field label{font:9px var(--mono);letter-spacing:.12em;color:var(--muted)}.field input{width:100%;height:40px;background:#071017;border:1px solid #2b414e;border-radius:7px;color:var(--text);padding:0 10px;font:11px var(--mono)}.help{color:var(--muted);font-size:11px;line-height:1.55}.detail-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.detail-cell{background:#111f29;border:1px solid #233743;border-radius:7px;padding:10px}.detail-cell .k{font:8px var(--mono);color:var(--muted);letter-spacing:.12em}.detail-cell .v{font:600 14px var(--mono);margin-top:5px;font-variant-numeric:tabular-nums}
     #boot{position:fixed;inset:0;z-index:2000;background:radial-gradient(circle at 50% 42%,#14303a 0%,#09131a 40%,#05090d 78%);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px;text-align:center}.boot-logo{width:92px;height:92px;border:1px solid #4c9ca8;border-radius:50%;display:grid;place-items:center;color:var(--cyan);font-size:50px;box-shadow:0 0 45px #4bcde522,inset 0 0 25px #4bcde511;margin-bottom:25px}.boot-title{font:700 22px var(--mono);letter-spacing:.2em}.boot-sub{font:10px var(--mono);letter-spacing:.16em;color:#8aa0ad;margin-top:8px}.boot-note{max-width:300px;font-size:11px;line-height:1.55;color:#8295a3;margin:24px 0}.power-btn{height:48px;min-width:190px;border-color:#4e9eaa;background:#102d37;color:#b6f5f7;font:600 11px var(--mono);letter-spacing:.16em;box-shadow:0 0 20px #3ed1dc19}.boot-version{position:absolute;bottom:calc(18px + env(safe-area-inset-bottom));font:9px var(--mono);color:#4d626d;letter-spacing:.1em}
     .notice{padding:9px 10px;border:1px solid #634f2e;background:#211b11;color:#f1d69e;border-radius:7px;font-size:10px;line-height:1.5;margin-top:8px}.error{border-color:#704141;background:#241516;color:#ffb4b4}.success{border-color:#315d48;background:#10251b;color:#b6efcb}
+    /* Explicit landscape layout: class is set by the orientation handler for mobile browsers/PWA. */
+    body.airspace-landscape .topbar{height:40px;flex:0 0 40px;padding:0 10px}
+    body.airspace-landscape .brand-mark{width:24px;height:24px}
+    body.airspace-landscape .brand-name{font-size:11px}
+    body.airspace-landscape .brand-sub{display:none}
+    body.airspace-landscape .top-right{gap:5px}
+    body.airspace-landscape .clock{font-size:10px;white-space:nowrap}
+    body.airspace-landscape .status-pill{padding:5px 6px;letter-spacing:0}
+    body.airspace-landscape .main{flex-direction:row;min-height:0}
+    body.airspace-landscape .map-wrap{flex:0 0 58%;width:58%;height:100%;min-height:0;border-right:1px solid var(--line)}
+    body.airspace-landscape .bottom-panel{display:flex;flex:1 1 42%;flex-direction:column;width:42%;height:100%;max-height:none;min-width:0;min-height:0;padding:7px 8px calc(7px + env(safe-area-inset-bottom));border:0;border-left:1px solid var(--line);overflow:hidden}
+    body.airspace-landscape .mode-switch{display:grid;grid-template-columns:1fr 1fr;flex:0 0 auto;gap:5px}
+    body.airspace-landscape .mode-switch .mode-btn{min-width:0;width:100%;min-height:30px;font-size:9px}
+    body.airspace-landscape .mode-switch #refreshBtn{grid-column:1 / -1;width:100%;min-height:30px;padding:0 7px;font-size:9px}
+    body.airspace-landscape .aircraft-section{display:flex;flex:1 1 auto;flex-direction:column;min-height:0;margin-top:7px;padding-top:7px;border-top:1px solid #1d2c36}
+    body.airspace-landscape .aircraft-head{display:flex;flex:0 0 auto;flex-direction:column;align-items:flex-start;gap:4px;margin-bottom:7px}
+    body.airspace-landscape .aircraft-list{display:flex;flex:1 1 auto;flex-direction:column;gap:6px;width:100%;min-height:0;max-height:none;padding:0 2px 2px 0;overflow-x:hidden!important;overflow-y:auto!important;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;scrollbar-width:thin}
+    body.airspace-landscape .aircraft-card{flex:0 0 auto;width:100%;min-height:48px;padding:7px 8px}
+    body.airspace-landscape .aircraft-card .callsign{font-size:11px}
+    body.airspace-landscape .aircraft-card .meta{font-size:9px}
+    body.airspace-landscape .map-overlay{top:6px;left:6px;right:6px}
+    body.airspace-landscape .map-overlay .readout{padding:5px 6px}
+    body.airspace-landscape .map-overlay .readout .label{font-size:7px}
+    body.airspace-landscape .map-overlay .readout .value{font-size:9px}
+    body.airspace-landscape .map-actions .icon-btn{width:30px;min-width:30px;min-height:30px}
+    body.airspace-landscape .crosshair{display:none!important}
+    body.airspace-landscape .footer-line{display:none}
+    body.airspace-landscape[data-mode="radar"] #map{display:none!important}
+    body.airspace-landscape[data-mode="radar"] #radarCanvas{display:block!important}
+    body.airspace-landscape[data-mode="map"] #map{display:block!important}
+    body.airspace-landscape[data-mode="map"] #radarCanvas{display:none!important}
+    body.airspace-landscape .modal-backdrop{align-items:center;justify-content:center;padding:6px;overflow:hidden}
+    body.airspace-landscape .modal{width:min(560px,100%);max-height:calc(100vh - 12px);max-height:calc(100dvh - 12px);min-height:0;height:auto;flex:0 1 auto;overflow-y:auto;overscroll-behavior:contain;padding:10px 12px;border-radius:12px}
+    body.airspace-landscape .modal-top{margin-bottom:8px}
+    body.airspace-landscape .field{gap:5px;margin:7px 0}
+    body.airspace-landscape .field input{height:34px}
+    body.airspace-landscape .notice{padding:6px 8px;margin-top:5px}
+    body.airspace-landscape .help{font-size:10px;line-height:1.4}
+    body.airspace-landscape .toolbar{gap:5px;margin-top:7px}
+    body.airspace-landscape .toolbar button{min-height:32px}
     @media (min-width:700px){.topbar{height:62px;flex-basis:62px;padding:0 22px}.bottom-panel{padding:14px 20px;max-height:38%}.metric-row{max-width:600px}.aircraft-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));overflow:visible}.aircraft-card{width:auto}.map-overlay{top:16px;left:18px;right:18px}.modal{border-radius:14px;margin-bottom:24px}}
     @media (orientation:landscape) and (max-height:520px){.topbar{height:42px;flex-basis:42px}.bottom-panel{max-height:42%;padding:7px 12px}.metric-row{margin-bottom:5px}.metric{padding:5px 8px}.metric .m-value{font-size:14px}.aircraft-section{margin-top:6px;padding-top:6px}.footer-line{display:none}.brand-sub{display:none}}
     /* Mobile landscape: radar on the left, selectable aircraft list on the right. */
@@ -234,7 +274,7 @@
   function renderMarkers(){if(!state.map)return;const alive=new Set();state.aircraft.forEach(a=>{alive.add(a.icao24);let m=state.markers.get(a.icao24);if(!m){m=L.marker([a.lat,a.lon],{icon:iconForAircraft(a)}).addTo(state.map);m.on('click',()=>selectAircraft(a.icao24));state.markers.set(a.icao24,m)}else{m.setLatLng([a.lat,a.lon]);m.setIcon(iconForAircraft(a))}});for(const [id,m] of state.markers){if(!alive.has(id)){state.map.removeLayer(m);state.markers.delete(id)}}}
   function selectAircraft(id){const a=state.aircraft.find(x=>x.icao24===id);if(!a)return;state.selected=id;document.querySelectorAll('.aircraft-card').forEach((el,i)=>el.classList.toggle('selected',state.aircraft[i]?.icao24===id));$('detailCallsign').textContent=a.callsign+' // ICAO24 '+a.icao24.toUpperCase();const fields=[['DISTÂNCIA',fmt(a.distance,1)+' km'],['MARCAÇÃO',fmt(a.bearing,0)+'°'],['ALTITUDE BAROMÉTRICA',a.alt===null?'—':Math.round(a.alt*M_TO_FT).toLocaleString('pt-BR')+' ft'],['ALTITUDE GEOMÉTRICA',a.geoAlt===null?'—':Math.round(a.geoAlt*M_TO_FT).toLocaleString('pt-BR')+' ft'],['VELOCIDADE',a.velocity===null?'—':fmt(a.velocity*MS_TO_KT,0)+' kt'],['PROA',a.track===null?'—':fmt(a.track,0)+'°'],['RAZÃO VERTICAL',a.verticalRate===null?'—':(a.verticalRate>0?'+':'')+fmt(a.verticalRate*MS_TO_FPM,0)+' ft/min'],['PAÍS',a.country],['SQUAWK',a.squawk||'—'],['ESTADO',a.ground?'NO SOLO':'EM VOO']];$('detailGrid').innerHTML=fields.map(([k,v])=>'<div class="detail-cell"><div class="k">'+k+'</div><div class="v">'+escapeHtml(v)+'</div></div>').join('');$('detailModal').classList.add('open')}
   function refreshDerived(){state.aircraft=state.aircraft.map(a=>({...a,distance:haversine(state.lat,state.lon,a.lat,a.lon),bearing:bearing(state.lat,state.lon,a.lat,a.lon)})).filter(a=>a.distance<=state.radius).sort((a,b)=>a.distance-b.distance);renderAircraft()}
-  function drawRadar(){const c=$('radarCanvas');if(state.mode!=='radar'||c.style.display==='none')return;const rect=$('mapWrap').getBoundingClientRect();const w=rect.width,h=rect.height;if(w<2||h<2){requestAnimationFrame(drawRadar);return}const dpr=Math.min(window.devicePixelRatio||1,2);const pixelW=Math.round(w*dpr),pixelH=Math.round(h*dpr);if(c.width!==pixelW||c.height!==pixelH){c.width=pixelW;c.height=pixelH}const ctx=c.getContext('2d');if(!ctx)return;ctx.setTransform(dpr,0,0,dpr,0,0);const cx=w/2,cy=h/2+8,r=Math.max(45,Math.min(w,h)*.39);ctx.clearRect(0,0,w,h);
+  function drawRadar(){const c=$('radarCanvas');if(state.mode!=='radar'||c.style.display==='none')return;const rect=c.getBoundingClientRect();const w=rect.width,h=rect.height;if(w<2||h<2)return;const dpr=Math.min(window.devicePixelRatio||1,2);const pixelW=Math.max(1,Math.round(w*dpr)),pixelH=Math.max(1,Math.round(h*dpr));if(c.width!==pixelW||c.height!==pixelH){c.width=pixelW;c.height=pixelH}const ctx=c.getContext('2d');if(!ctx)return;ctx.setTransform(dpr,0,0,dpr,0,0);const cx=w/2,cy=h/2+8,r=Math.max(45,Math.min(w,h)*.39);ctx.clearRect(0,0,w,h);
     ctx.strokeStyle='rgba(85,178,188,.25)';ctx.lineWidth=1;for(let i=1;i<=4;i++){ctx.beginPath();ctx.arc(cx,cy,r*i/4,0,Math.PI*2);ctx.stroke()}ctx.beginPath();ctx.moveTo(cx-r,cy);ctx.lineTo(cx+r,cy);ctx.moveTo(cx,cy-r);ctx.lineTo(cx,cy+r);ctx.stroke();
     ctx.fillStyle='#7fa4af';ctx.font='9px monospace';ctx.textAlign='center';ctx.fillText('N',cx,cy-r-9);ctx.fillText('S',cx,cy+r+14);ctx.textAlign='left';ctx.fillText('W',cx-r-14,cy+3);ctx.textAlign='right';ctx.fillText('E',cx+r+14,cy+3);
     ctx.fillStyle='#80e0ad';ctx.beginPath();ctx.arc(cx,cy,3.5,0,Math.PI*2);ctx.fill();
@@ -262,12 +302,21 @@
   document.querySelectorAll('.modal-backdrop').forEach(b=>b.addEventListener('click',e=>{if(e.target===b)b.classList.remove('open')}));
   $('saveSettings').addEventListener('click',()=>{state.proxy=$('proxyUrl').value.trim().replace(/\/$/,'');persist();$('settingsMessage').textContent='Configurações salvas neste aparelho.';$('settingsMessage').className='help success'});
   $('testSource').addEventListener('click',async()=>{if(state.lat===null){$('settingsMessage').textContent='Primeiro, inicie a estação e permita a localização.';return}await fetchAircraft();$('settingsMessage').textContent=$('sourceStatus').textContent+' — '+$('connectionState').textContent});
-  window.addEventListener('resize',()=>{if(state.map)state.map.invalidateSize();drawRadar()});
   const landscapeQuery=window.matchMedia('(orientation: landscape) and (max-width: 1600px)');
-  function applyOrientation(){const landscape=window.innerWidth>window.innerHeight&&window.innerWidth<=1600;setMode(landscape?'radar':'map');requestAnimationFrame(()=>{if(state.map)state.map.invalidateSize({pan:false});if(landscape)drawRadar()})}
+  function applyOrientation(){
+    const landscape=window.innerWidth>window.innerHeight&&window.innerWidth<=1600;
+    document.body.classList.toggle('airspace-landscape',landscape);
+    setMode(landscape?'radar':'map');
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{
+      if(state.map)state.map.invalidateSize({pan:false});
+      if(landscape)drawRadar();
+    }));
+  }
   if(landscapeQuery.addEventListener)landscapeQuery.addEventListener('change',applyOrientation);else landscapeQuery.addListener(applyOrientation);
-  window.addEventListener('orientationchange',()=>setTimeout(applyOrientation,120));
-  window.addEventListener('resize',()=>setTimeout(applyOrientation,80));
+  window.addEventListener('orientationchange',()=>setTimeout(applyOrientation,140));
+  window.addEventListener('resize',()=>setTimeout(applyOrientation,100));
+  if(window.visualViewport)window.visualViewport.addEventListener('resize',()=>setTimeout(applyOrientation,100));
+  if('ResizeObserver' in window){const radarResizeObserver=new ResizeObserver(()=>{if(state.mode==='radar')drawRadar()});radarResizeObserver.observe($('mapWrap'));}
   initMap();applyOrientation();setInterval(()=>{if(state.mode==='radar')drawRadar()},120);
   if('serviceWorker' in navigator && location.protocol.startsWith('http'))navigator.serviceWorker.register('./sw.js').catch(e=>console.warn('Service worker:',e));
 })();
