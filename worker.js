@@ -14,6 +14,8 @@ function normalize(data,source){
  const rows=Array.isArray(data?.ac)?data.ac:(Array.isArray(data?.aircraft)?data.aircraft:[]);
  return rows.filter(a=>a.hex&&Number.isFinite(a.lat)&&Number.isFinite(a.lon)).map(a=>({
   hex:String(a.hex).toLowerCase(),flight:String(a.flight||"").trim(),lat:a.lat,lon:a.lon,
+  registration:String(a.r||a.registration||"").trim()||null,
+  model:String(a.t||a.model||a.type_designator||"").trim().toUpperCase()||null,
   alt_baro:a.alt_baro,alt_geom:a.alt_geom,gs:a.gs,track:a.track,baro_rate:a.baro_rate,
   squawk:a.squawk,category:a.category,seen:a.seen,seen_pos:a.seen_pos,source
  }));
