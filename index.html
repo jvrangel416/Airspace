@@ -60,7 +60,7 @@
     @media (min-width:700px){.topbar{height:62px;flex-basis:62px;padding:0 22px}.bottom-panel{padding:14px 20px;max-height:38%}.metric-row{max-width:600px}.aircraft-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));overflow:visible}.aircraft-card{width:auto}.map-overlay{top:16px;left:18px;right:18px}.modal{border-radius:14px;margin-bottom:24px}}
     @media (orientation:landscape) and (max-height:520px){.topbar{height:42px;flex-basis:42px}.bottom-panel{max-height:42%;padding:7px 12px}.metric-row{margin-bottom:5px}.metric{padding:5px 8px}.metric .m-value{font-size:14px}.aircraft-section{margin-top:6px;padding-top:6px}.footer-line{display:none}.brand-sub{display:none}}
     /* Mobile landscape: radar on the left, selectable aircraft list on the right. */
-    @media (orientation:landscape) and (max-height:600px) and (max-width:950px){
+    @media (orientation:landscape) and (max-width:1100px){
       .topbar{height:40px;flex-basis:40px;padding:0 10px}.brand-mark{width:24px;height:24px}.brand-name{font-size:11px}.clock{font-size:10px}
       .main{flex-direction:row;min-height:0}.map-wrap{flex:0 0 58%;width:58%;height:100%;min-height:0;border-right:1px solid var(--line)}
       .bottom-panel{flex:1 1 42%;width:42%;height:100%;max-height:none;min-width:0;padding:7px 8px calc(7px + env(safe-area-inset-bottom));border-top:0;border-left:1px solid var(--line);overflow-y:auto}
@@ -70,6 +70,9 @@
       .aircraft-card .callsign{font-size:11px}.aircraft-card .meta{font-size:9px}
       .map-overlay{top:6px;left:6px;right:6px}.map-overlay .readout{padding:5px 6px}.map-overlay .readout .label{font-size:7px}.map-overlay .readout .value{font-size:9px}.icon-btn{width:30px;min-width:30px;min-height:30px}
       .crosshair{display:none!important}.footer-line{display:none}
+      .mode-switch{display:grid;grid-template-columns:1fr 1fr;gap:5px}.mode-switch .mode-btn{min-width:0;width:100%}.mode-switch #refreshBtn{grid-column:1 / -1;width:100%}
+      .aircraft-section{min-height:0}.aircraft-list{max-height:calc(100dvh - 145px);overflow-y:auto;overscroll-behavior:contain}
+      .top-right{gap:5px}.status-pill{padding:5px 6px;letter-spacing:0}.clock{white-space:nowrap}
     }
   </style>
 </head>
@@ -180,7 +183,7 @@
     if(!state.rangeCircle)state.rangeCircle=L.circle(ll,{radius:state.radius*1000,color:'#62d9e8',weight:1,dashArray:'5 6',fillColor:'#2cb9cc',fillOpacity:.045}).addTo(state.map);else state.rangeCircle.setLatLng(ll).setRadius(state.radius*1000);
     $('coordReadout').textContent=state.lat.toFixed(4)+' / '+state.lon.toFixed(4);
   }
-  function setMode(mode){if(mode!=='map'&&mode!=='radar')mode='map';state.mode=mode;document.body.dataset.mode=mode;document.querySelectorAll('.mode-btn').forEach(b=>b.classList.toggle('active',b.dataset.mode===mode));$('map').style.display=(mode==='radar')?'none':'block';$('radarCanvas').style.display=(mode==='radar')?'block':'none';$('crosshair').style.display=(mode==='radar')?'block':'none';persist();if(state.map)setTimeout(()=>state.map.invalidateSize(),100);drawRadar()}
+  function setMode(mode){if(mode!=='map'&&mode!=='radar')mode='map';state.mode=mode;document.body.dataset.mode=mode;document.querySelectorAll('.mode-btn').forEach(b=>b.classList.toggle('active',b.dataset.mode===mode));$('map').style.display=(mode==='radar')?'none':'block';$('radarCanvas').style.display=(mode==='radar')?'block':'none';$('crosshair').style.display=(mode==='radar')?'block':'none';persist();setTimeout(()=>{if(state.map)state.map.invalidateSize();drawRadar()},180)}
   function startGps(){
     if(!('geolocation' in navigator)){setStatus('bad','GPS INDISPONÍVEL');return}
     setStatus('warn','LOCALIZANDO');
@@ -257,7 +260,7 @@
   $('saveSettings').addEventListener('click',()=>{state.proxy=$('proxyUrl').value.trim().replace(/\/$/,'');persist();$('settingsMessage').textContent='Configurações salvas neste aparelho.';$('settingsMessage').className='help success'});
   $('testSource').addEventListener('click',async()=>{if(state.lat===null){$('settingsMessage').textContent='Primeiro, inicie a estação e permita a localização.';return}await fetchAircraft();$('settingsMessage').textContent=$('sourceStatus').textContent+' — '+$('connectionState').textContent});
   window.addEventListener('resize',()=>{if(state.map)state.map.invalidateSize();drawRadar()});
-  const landscapeQuery=window.matchMedia('(orientation: landscape) and (max-height: 600px) and (max-width: 950px)');
+  const landscapeQuery=window.matchMedia('(orientation: landscape) and (max-width: 1100px)');
   function applyOrientation(){setMode(landscapeQuery.matches?'radar':'map');if(state.map)setTimeout(()=>state.map.invalidateSize(),150);setTimeout(drawRadar,180)}
   if(landscapeQuery.addEventListener)landscapeQuery.addEventListener('change',applyOrientation);else landscapeQuery.addListener(applyOrientation);
   initMap();applyOrientation();setInterval(()=>{if(state.mode==='radar')drawRadar()},120);
